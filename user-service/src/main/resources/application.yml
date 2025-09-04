@@ -1,0 +1,50 @@
+server:
+  port: 8082
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/hotprops_user?useSSL=false&serverTimezone=UTC
+    username: root
+    password: new_password
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+jwt:
+  issuer: hot-properties-auth
+  secret: "qvKzv2S3xHkQ1QkA4QJ3KX9QmYcXl0i8xvJmDqXyT8E="
+
+auth-service:
+  base-url: http://localhost:8081
+
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 5000    # ✅ 驼峰
+        readTimeout: 10000      # ✅ 驼峰
+        loggerLevel: FULL       # ✅ 驼峰
+
+logging:
+  level:
+    feign: DEBUG
+    userservice.userservice.feign: DEBUG
+    org.springframework.security: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  health:
+    kafka:
+      enabled: false
