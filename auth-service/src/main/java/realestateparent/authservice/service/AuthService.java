@@ -11,6 +11,8 @@ import realestateparent.authservice.dtos.RegisterRequest;
 import realestateparent.authservice.dtos.TokenResponse;
 import realestateparent.authservice.entities.Role;
 import realestateparent.authservice.entities.User;
+import realestateparent.authservice.events.UserDeletedEvent;
+import realestateparent.authservice.messaging.UserEventPublisher;
 import realestateparent.authservice.repositories.UserRepository;
 import realestateparent.authservice.security.JwtProvider;
 
@@ -21,6 +23,7 @@ public class AuthService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final JwtProvider jwt;
+    private final UserEventPublisher publisher;
 
     /**
      * Generic register that supports BUYER / AGENT / ADMIN and returns the new user id.
@@ -52,7 +55,7 @@ public class AuthService {
 
         String access = jwt.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
         String refresh = jwt.generateRefreshToken(user.getId());
-        // 3600 可以从配置拿，这里先保持你原来的写法
+
         return new TokenResponse(access, refresh, "Bearer", 3600);
     }
 
@@ -75,6 +78,7 @@ public class AuthService {
         User user = users.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("User not found"));
         users.delete(user);
+        publisher.publishUserDeleted(UserDeletedEvent.builder().id(id).build());
     }
 
     // --- helpers ---

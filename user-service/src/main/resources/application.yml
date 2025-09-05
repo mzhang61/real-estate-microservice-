@@ -15,6 +15,10 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: user-service
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
 jwt:
   issuer: hot-properties-auth
@@ -27,9 +31,9 @@ feign:
   client:
     config:
       default:
-        connectTimeout: 5000    # ✅ 驼峰
-        readTimeout: 10000      # ✅ 驼峰
-        loggerLevel: FULL       # ✅ 驼峰
+        connectTimeout: 5000
+        readTimeout: 10000
+        loggerLevel: FULL
 
 logging:
   level:
