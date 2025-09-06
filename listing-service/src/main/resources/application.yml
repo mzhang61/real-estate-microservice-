@@ -1,0 +1,29 @@
+# listing-service/src/main/resources/application.yml
+server:
+  port: 8083
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/hotprops_listing?useSSL=false&serverTimezone=UTC
+    username: root
+    password: new_password
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+jwt:
+  issuer: hot-properties-auth
+  # 注意：与 auth-service 使用的 Base64 secret 完全一致
+  secret: "qvKzv2S3xHkQ1QkA4QJ3KX9QmYcXl0i8xvJmDqXyT8E="
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
