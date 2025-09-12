@@ -20,10 +20,19 @@
     </properties>
 
     <dependencies>
+        <!-- Eureka client（直接指定版本，避免引入 Cloud BOM） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+            <version>4.1.3</version>
+        </dependency>
+
+        <!-- Kafka -->
         <dependency>
             <groupId>org.springframework.kafka</groupId>
             <artifactId>spring-kafka</artifactId>
         </dependency>
+
         <!-- Web & Security -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -33,6 +42,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- 如果 auth-service 作为 Resource Server 校验别的 Issuer 的 JWT 才需要；你现在自己发 JWT，可保留或移除均可 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
@@ -61,7 +71,7 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- JWT -->
+        <!-- JJWT（发/验你自己的 JWT） -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>

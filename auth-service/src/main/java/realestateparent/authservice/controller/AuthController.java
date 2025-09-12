@@ -8,7 +8,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import realestateparent.authservice.dtos.CreateUserResponse;
 import realestateparent.authservice.dtos.LoginRequest;
-import realestateparent.authservice.dtos.RefreshRequest;
 import realestateparent.authservice.dtos.RegisterRequest;
 import realestateparent.authservice.dtos.TokenResponse;
 import realestateparent.authservice.service.AuthService;
@@ -56,13 +55,6 @@ public class AuthController {
         return ResponseEntity.ok(result);
     }
 
-    /**
-     * Exchange refresh token for a new access/refresh token pair.
-     */
-    @PostMapping("/refresh")
-    public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest req) {
-        return ResponseEntity.ok(authService.refresh(req));
-    }
 
     /**
      * Delete an auth user by id.

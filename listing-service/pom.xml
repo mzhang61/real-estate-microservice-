@@ -20,8 +20,7 @@
         <spring-boot.version>3.3.9</spring-boot.version>
     </properties>
 
-    <!-- 如果父 POM 没有引入 Spring Boot BOM，则保留下面这个 dependencyManagement。
-         若你的父 POM 已经导入了 spring-boot-dependencies，可以把这里整个删掉。 -->
+    <!-- 如果父 POM 没有导入 Spring Boot BOM，就保留这个；有的话也无妨，会被父 POM 覆盖/共存 -->
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -35,6 +34,18 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson-spring-boot-starter</artifactId>
+            <version>3.37.0</version>
+        </dependency>
+        <!-- Eureka Client（显式版本，避免 Cloud BOM 问题） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+            <version>4.1.3</version>
+        </dependency>
+
         <!-- Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -58,21 +69,32 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Redis（含 Lettuce 客户端）-->
+        <!-- Redis -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
-        <!-- 可选：启用 Spring Cache 抽象（如果你要 @Cacheable/@CacheEvict） -->
+        <!-- 如果你在 Service 上用了 @Cacheable/@CacheEvict -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-cache</artifactId>
         </dependency>
 
-        <!-- Actuator（可选） -->
+        <!-- Actuator + Prometheus 指标 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
+        <!-- 可选：@Timed 运行时织入 -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- Lombok -->
@@ -82,7 +104,7 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Test -->
+        <!-- Tests -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

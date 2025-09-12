@@ -1,0 +1,88 @@
+version: "3.9"
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: new_password
+      MYSQL_DATABASE: hotprops_user      # 你可以一次性建多个库，也可由应用自动建
+    ports:
+      - "3306:3306"
+    command: ["--default-authentication-plugin=mysql_native_password"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pnew_password || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  eureka:
+    build: ./eureka-server
+    ports:
+      - "8761:8761"
+    environment:
+      # 让 Eureka 自注册自己（服务端通常也会作为 client）
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      SPRING_APPLICATION_NAME: eureka-server
+
+  api-gateway:
+    build: ./gateway
+    ports:
+      - "8080:8080"
+    depends_on: [eureka]
+    environment:
+      SPRING_APPLICATION_NAME: api-gateway
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+
+  auth-service:
+    build: ./auth-service
+    ports:
+      - "8081:8081"
+    depends_on: [mysql, eureka]
+    environment:
+      SPRING_APPLICATION_NAME: auth-service
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      # 改成容器内主机名，不要再用 localhost
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hotprops_auth?useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: new_password
+      # 你的 JWT 配置（示例）
+      JWT_ISSUER: hot-properties-auth
+      JWT_SECRET: qvKzv2S3xHkQ1QkA4QJ3KX9QmYcXl0i8xvJmDqXyT8E=
+
+  user-service:
+    build: ./user-service
+    ports:
+      - "8082:8082"
+    depends_on: [mysql, eureka, auth-service]
+    environment:
+      SPRING_APPLICATION_NAME: user-service
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hotprops_user?useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: new_password
+      # Feign 指向 auth-service 的容器名（通过 Eureka 或直连）
+      AUTHSERVICE_BASE_URL: http://auth-service:8081
+      JWT_ISSUER: hot-properties-auth
+      JWT_SECRET: qvKzv2S3xHkQ1QkA4QJ3KX9QmYcXl0i8xvJmDqXyT8E=
+      # Kafka 如需也可加（此处略）
+
+  listing-service:
+    build: ./listing-service
+    ports:
+      - "8083:8083"
+    depends_on: [mysql, redis, eureka]
+    environment:
+      SPRING_APPLICATION_NAME: listing-service
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hotprops_listing?useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: new_password
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      JWT_ISSUER: hot-properties-auth
+      JWT_SECRET: qvKzv2S3xHkQ1QkA4QJ3KX9QmYcXl0i8xvJmDqXyT8E=

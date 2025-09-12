@@ -53,8 +53,7 @@ public class SecurityConfig {
 
                 // Public endpoints (registration/login/health), everything else requires JWT
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/api/auth/**","/actuator/**").permitAll()
                         .anyRequest().authenticated()
                 )
 

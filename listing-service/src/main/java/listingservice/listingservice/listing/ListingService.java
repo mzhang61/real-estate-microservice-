@@ -1,9 +1,9 @@
 package listingservice.listingservice.listing;
 
-
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import listingservice.listingservice.entities.Listing;
+import listingservice.listingservice.lock.ListingLock;
 import listingservice.listingservice.repositories.ListingRepository;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +24,7 @@ public class ListingService {
 
     private final ListingRepository repo;
     private final StringRedisTemplate redis;
+    private final ListingLock listingLock;                 // <<< 注入锁
     private final ObjectMapper om = new ObjectMapper();
 
     private static final String CACHE_KEY = "listing:detail:";   // listing:detail:{id}
@@ -51,8 +52,25 @@ public class ListingService {
         return saved.getId();
     }
 
-    @Transactional
+    /** 对同一 listing 做并发更新时串行化 */
     public void update(Long id, UpdateReq req, Long agentAuthUserId) {
+        boolean ok = listingLock.withListingLock(id, () -> updateInternal(id, req, agentAuthUserId));
+        if (!ok) {
+            throw new IllegalStateException("Listing is busy, retry later");
+        }
+    }
+
+    /** 对同一 listing 并发删除时串行化 */
+    public void delete(Long id, Long agentAuthUserId) {
+        boolean ok = listingLock.withListingLock(id, () -> deleteInternal(id, agentAuthUserId));
+        if (!ok) {
+            throw new IllegalStateException("Listing is busy, retry later");
+        }
+    }
+
+    // 实际的“查 -> 改 -> 存 -> 更新缓存”逻辑移到内部方法，供加锁包装调用
+    @Transactional
+    protected void updateInternal(Long id, UpdateReq req, Long agentAuthUserId) {
         var l = repo.findById(id).orElseThrow(() -> new NoSuchElementException("Listing not found"));
         if (!Objects.equals(l.getAgentAuthUserId(), agentAuthUserId)) {
             throw new SecurityException("Forbidden");
@@ -73,7 +91,7 @@ public class ListingService {
     }
 
     @Transactional
-    public void delete(Long id, Long agentAuthUserId) {
+    protected void deleteInternal(Long id, Long agentAuthUserId) {
         var l = repo.findById(id).orElseThrow(() -> new NoSuchElementException("Listing not found"));
         if (!Objects.equals(l.getAgentAuthUserId(), agentAuthUserId)) {
             throw new SecurityException("Forbidden");
@@ -139,7 +157,6 @@ public class ListingService {
             String json = om.writeValueAsString(dto);
             redis.opsForValue().set(key, json, CACHE_TTL.toSeconds(), TimeUnit.SECONDS);
         } catch (Exception e) {
-            // 日志即可，读库兜底
             log.warn("Cache put failed for id={}", id, e);
         }
     }

@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import realestateparent.authservice.dtos.LoginRequest;
-import realestateparent.authservice.dtos.RefreshRequest;
 import realestateparent.authservice.dtos.RegisterRequest;
 import realestateparent.authservice.dtos.TokenResponse;
 import realestateparent.authservice.entities.Role;
@@ -59,19 +58,7 @@ public class AuthService {
         return new TokenResponse(access, refresh, "Bearer", 3600);
     }
 
-    public TokenResponse refresh(RefreshRequest req) {
-        var jws = jwt.parse(req.refreshToken());
-        if (!"refresh".equals(jws.getPayload().get("typ"))) {
-            throw new IllegalArgumentException("Invalid refresh token");
-        }
-        Long uid = Long.valueOf(jws.getPayload().getSubject());
-        User user = users.findById(uid)
-                .orElseThrow(() -> new EntityNotFoundException("User not found"));
 
-        String access = jwt.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
-        String refresh = jwt.generateRefreshToken(user.getId());
-        return new TokenResponse(access, refresh, "Bearer", 3600);
-    }
 
     @Transactional
     public void deleteById(Long id) {

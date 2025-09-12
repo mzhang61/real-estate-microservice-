@@ -2,14 +2,19 @@ server:
   port: 8082
 
 spring:
+  application:
+    name: user-service
+
   datasource:
     url: jdbc:mysql://localhost:3306/hotprops_user?useSSL=false&serverTimezone=UTC
     username: root
     password: new_password
+
   jpa:
     hibernate:
       ddl-auto: update
     show-sql: true
+
   kafka:
     bootstrap-servers: localhost:9092
     producer:
@@ -19,6 +24,11 @@ spring:
       group-id: user-service
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
 
 jwt:
   issuer: hot-properties-auth
@@ -31,6 +41,7 @@ feign:
   client:
     config:
       default:
+        # 下面两个属性写成 connectTimeout/readTimeout（驼峰）或 connect-timeout/read-timeout（短横线）都能被绑定
         connectTimeout: 5000
         readTimeout: 10000
         loggerLevel: FULL

@@ -1,0 +1,298 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: real-estate
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: realestate-secrets
+  namespace: real-estate
+type: Opaque
+stringData:
+  DB_PASSWORD: new_password
+  JWT_SECRET: qvKzv2S3xHkQ1QkA4QJ3KX9QmYcXl0i8xvJmDqXyT8E=
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: realestate-config
+  namespace: real-estate
+data:
+  EUREKA_DEFAULT_ZONE: http://eureka:8761/eureka
+  JWT_ISSUER: hot-properties-auth
+  DB_USER: root
+  DB_HOST: mysql
+  DB_AUTH_DB: hotprops_auth
+  DB_USER_DB: hotprops_user
+  DB_LISTING_DB: hotprops_listing
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: real-estate
+spec:
+  selector: {app: mysql}
+  ports:
+    - port: 3306
+      targetPort: 3306
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: real-estate
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: mysql}}
+  template:
+    metadata: {labels: {app: mysql}}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          args: ["--default-authentication-plugin=mysql_native_password"]
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: realestate-secrets, key: DB_PASSWORD}}
+            - name: MYSQL_DATABASE
+              value: hotprops_auth
+          ports: [{containerPort: 3306}]
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: mysql-data
+          emptyDir: {}   # dev only; replace with a PVC in real env
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: real-estate
+spec:
+  selector: {app: redis}
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: real-estate
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata: {labels: {app: redis}}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7
+          ports: [{containerPort: 6379}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eureka
+  namespace: real-estate
+spec:
+  selector: {app: eureka}
+  ports:
+    - port: 8761
+      targetPort: 8761
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eureka
+  namespace: real-estate
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: eureka}}
+  template:
+    metadata: {labels: {app: eureka}}
+    spec:
+      containers:
+        - name: eureka
+          image: docker.io/nickzhangcs/eureka-server:latest
+          env:
+            - name: SPRING_APPLICATION_NAME
+              value: eureka-server
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: EUREKA_DEFAULT_ZONE}}
+          ports: [{containerPort: 8761}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: real-estate
+spec:
+  selector: {app: auth-service}
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: real-estate
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: auth-service}}
+  template:
+    metadata: {labels: {app: auth-service}}
+    spec:
+      containers:
+        - name: app
+          image: docker.io/nickzhangcs/auth-service:latest
+          env:
+            - name: SPRING_APPLICATION_NAME
+              value: auth-service
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: EUREKA_DEFAULT_ZONE}}
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql:3306/$(DB_AUTH_DB)?useSSL=false&serverTimezone=UTC
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: DB_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: realestate-secrets, key: DB_PASSWORD}}
+            - name: JWT_ISSUER
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: JWT_ISSUER}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: realestate-secrets, key: JWT_SECRET}}
+            - name: DB_AUTH_DB
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: DB_AUTH_DB}}
+          ports: [{containerPort: 8081}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: real-estate
+spec:
+  selector: {app: user-service}
+  ports:
+    - port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: real-estate
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: user-service}}
+  template:
+    metadata: {labels: {app: user-service}}
+    spec:
+      containers:
+        - name: app
+          image: docker.io/nickzhangcs/user-service:latest
+          env:
+            - name: SPRING_APPLICATION_NAME
+              value: user-service
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: EUREKA_DEFAULT_ZONE}}
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql:3306/$(DB_USER_DB)?useSSL=false&serverTimezone=UTC
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: DB_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: realestate-secrets, key: DB_PASSWORD}}
+            - name: AUTHSERVICE_BASE_URL
+              value: http://auth-service:8081
+            - name: JWT_ISSUER
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: JWT_ISSUER}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: realestate-secrets, key: JWT_SECRET}}
+            - name: DB_USER_DB
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: DB_USER_DB}}
+          ports: [{containerPort: 8082}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: listing-service
+  namespace: real-estate
+spec:
+  selector: {app: listing-service}
+  ports:
+    - port: 8083
+      targetPort: 8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: listing-service
+  namespace: real-estate
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: listing-service}}
+  template:
+    metadata: {labels: {app: listing-service}}
+    spec:
+      containers:
+        - name: app
+          image: docker.io/nickzhangcs/listing-service:latest
+          env:
+            - name: SPRING_APPLICATION_NAME
+              value: listing-service
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: EUREKA_DEFAULT_ZONE}}
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql:3306/$(DB_LISTING_DB)?useSSL=false&serverTimezone=UTC
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: DB_USER}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: realestate-secrets, key: DB_PASSWORD}}
+            - name: SPRING_DATA_REDIS_HOST
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: REDIS_HOST}}
+            - name: SPRING_DATA_REDIS_PORT
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: REDIS_PORT}}
+            - name: JWT_ISSUER
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: JWT_ISSUER}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: realestate-secrets, key: JWT_SECRET}}
+            - name: DB_LISTING_DB
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: DB_LISTING_DB}}
+          ports: [{containerPort: 8083}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: real-estate
+spec:
+  selector: {app: api-gateway}
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: real-estate
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: api-gateway}}
+  template:
+    metadata: {labels: {app: api-gateway}}
+    spec:
+      containers:
+        - name: app
+          image: docker.io/nickzhangcs/api-gateway:latest
+          env:
+            - name: SPRING_APPLICATION_NAME
+              value: api-gateway
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom: {configMapKeyRef: {name: realestate-config, key: EUREKA_DEFAULT_ZONE}}
+          ports: [{containerPort: 8080}]
