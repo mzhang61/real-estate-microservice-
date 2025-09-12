@@ -3,6 +3,7 @@
 This project demonstrates a cloud-ready **Spring Boot microservices architecture** for an estate platform.  
 It integrates multiple modern patterns and technologies to ensure **security, scalability, and resilience**.
 
+---
 
 ### Key Features
 
@@ -22,7 +23,8 @@ It integrates multiple modern patterns and technologies to ensure **security, sc
   Frequently accessed data (e.g. listing details) is cached in **Redis** for high performance.
 
 - **Distributed Locking with Redis**  
-  Critical update/delete operations use **Redisson locks** to avoid race conditions across replicas.
+  Critical update/delete operations use **Redisson locks** to avoid race conditions across replicas,  
+  ensuring **data integrity** in a distributed environment.
 
 - **Service Discovery (Eureka)**  
   Each microservice registers with **Netflix Eureka**, enabling dynamic service discovery.
@@ -34,3 +36,46 @@ It integrates multiple modern patterns and technologies to ensure **security, sc
 - **Observability with Actuator + Prometheus/Grafana**  
   Each service exposes **health checks** and **metrics** via Spring Boot Actuator,  
   which can be scraped by Prometheus and visualized in Grafana.
+
+- **Containerization with Docker**  
+  Each microservice is packaged as a **Docker image**,  
+  enabling consistent builds and easy deployment across environments.
+
+- **Orchestration with Kubernetes**  
+  The platform runs on **Kubernetes**, with:
+  - **Pods & Deployments** for scaling services
+  - **Services (ClusterIP/NodePort/Ingress)** for networking and exposure
+  - **ConfigMaps & Secrets** for configuration management
+  - **Rolling updates & self-healing** for resilience
+
+---
+
+### Architecture Diagram
+
+flowchart TD
+    Client((Client)) --> Gateway[API Gateway]
+    Gateway --> AuthService[Auth Service]
+    Gateway --> UserService[User Service]
+    Gateway --> ListingService[Listing Service]
+
+    subgraph Infra[Infrastructure]
+        Eureka[(Eureka Service Discovery)]
+        Kafka[(Kafka Broker)]
+        Redis[(Redis Cache / Lock)]
+        MySQL[(MySQL Databases)]
+    end
+
+    AuthService --> MySQL
+    UserService --> MySQL
+    ListingService --> MySQL
+
+    UserService -->|Feign| AuthService
+    ListingService -->|Cache & Lock| Redis
+    UserService -->|Events| Kafka
+    AuthService -->|Events| Kafka
+    ListingService -->|Events| Kafka
+
+    AuthService <--> Eureka
+    UserService <--> Eureka
+    ListingService <--> Eureka
+    Gateway <--> Eureka
